@@ -123,10 +123,11 @@ def main():
     ap.add_argument("--check", action="store_true", help="Verify live DPS1 connection & channel status")
     ap.add_argument("--screenshot", metavar="PNG", nargs="?", const="dpos350p_screen.png", help="Save 1022x600 PNG")
     ap.add_argument("--capture", metavar="CSV", nargs="?", const="dpos350p_wave.csv", help="Save calibrated CSV")
+    ap.add_argument("--raw", action="store_true", help="Print raw DPW1 header metadata & Q6 sample summary")
     ap.add_argument("--plot", action="store_true", help="Single capture interactive Matplotlib plot with M1/M2 markers")
     ap.add_argument("--live", action="store_true", help="Live auto-refreshing Matplotlib plot with M1/M2 markers")
     args = ap.parse_args()
-    if not any([args.check, args.screenshot, args.capture, args.plot, args.live]):
+    if not any([args.check, args.screenshot, args.capture, args.raw, args.plot, args.live]):
         args.check = True
 
     hw = Dpos350pHardware(args.port)
@@ -137,6 +138,11 @@ def main():
             st = hw.get_state()
             print(f"PING OK | Model: {info['model']} | Base: {info['firmware_build']} | Module: {info['version']} | Caps: {info['capabilities']:#x}")
             print(f"Channels: CH1={'ON' if st['ch1_en'] else 'OFF'} ({st['ch1_v_per_div']:.4g} V/div), CH2={'ON' if st['ch2_en'] else 'OFF'} ({st['ch2_v_per_div']:.4g} V/div) | {'STOP' if st['stopped'] else 'RUN'}")
+        if args.raw:
+            import json
+            wf = hw.capture_waveform()
+            print(json.dumps(wf["raw_meta"], indent=2))
+            print_stats(wf)
         if args.screenshot:
             png, ms = hw.capture_screen_bytes("PNG", consistent=True)
             pathlib.Path(args.screenshot).write_bytes(png)

@@ -186,6 +186,9 @@ class Dpos350pHardware:
                 if time.monotonic() - t0 > 2.0:
                     raise TimeoutError("Serial write timed out")
                 time.sleep(0.001)
+            except OSError as e:
+                self.close()
+                raise ConnectionError(f"USB serial disconnected on write: {e}") from e
         return s
 
     def _drain_fd(self):
@@ -195,7 +198,8 @@ class Dpos350pHardware:
             try:
                 chunk = os.read(self.fd, 65536)
                 if not chunk:
-                    break
+                    self.close()
+                    raise ConnectionError("USB serial disconnected (EOF)")
                 self.rx.extend(chunk)
             except BlockingIOError:
                 break
@@ -247,7 +251,8 @@ class Dpos350pHardware:
                 rop, rseq, st, payload = f
                 if rop == op and rseq == s:
                     if st != 0:
-                        raise RuntimeError(f"Scope op={op} error {st} ({STATUS_NAMES.get(st, 'UNKNOWN')})")
+                        hint = " (ensure Roll mode is OFF and vertical zoom is 1:1)" if st == 2 else ""
+                        raise RuntimeError(f"Scope op={op} error {st} ({STATUS_NAMES.get(st, 'UNKNOWN')}){hint}")
                     return payload
             raise TimeoutError(f"No DPS1 response for op={op} within {timeout}s")
 
@@ -465,6 +470,36 @@ class Dpos350pHardware:
                 }
 
             t = (np.arange(slen, dtype=np.float64) - float(trig - s0)) / fs_hz
+            raw_meta = {
+                "blob_bytes": len(blob),
+                "wave_id": wid,
+                "build": bld,
+                "total_samp": total_samp,
+                "count_samp": count_samp,
+                "nseg": nseg,
+                "mask": mask,
+                "fmt": fmt,
+                "rate_grid_mhz": rate_grid_mhz,
+                "x5a0": x5a0,
+                "t_scale_ps": t_scale_ps,
+                "ch1_uv": ch1_uv,
+                "ch2_uv": ch2_uv,
+                "ch1_zero_px": ch1_z,
+                "ch2_zero_px": ch2_z,
+                "px_per_div": px_div,
+                "q_scale": q_sc,
+                "y_max": y_max,
+                "segments": [{"start": a, "trig": b, "len": c} for a, b, c in segs],
+                "channels_q6": {
+                    cn: {
+                        "min": int(np.min(cd["q6"])),
+                        "max": int(np.max(cd["q6"])),
+                        "mean": round(float(np.mean(cd["q6"])), 2),
+                        "head16": [int(x) for x in cd["q6"][:16]],
+                    }
+                    for cn, cd in channels.items()
+                },
+            }
             return {
                 "timestamp": time.time(),
                 "latency_ms": latency_ms,
@@ -480,6 +515,7 @@ class Dpos350pHardware:
                 "trig_src": f"CH{trig_src + 1}" if trig_src < 2 else "EXT",
                 "time_s": t,
                 "channels": channels,
+                "raw_meta": raw_meta,
             }
 
 

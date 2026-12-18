@@ -186,6 +186,11 @@ class ToolboxHandler(BaseHTTPRequestHandler):
                 self._send_json(payload)
                 return
 
+            if path == "/api/raw_debug":
+                wf = hw.capture_waveform()
+                self._send_json({"ok": True, "raw_meta": wf["raw_meta"]})
+                return
+
             if path == "/api/screen.jpg":
                 consistent = qs.get("consistent", ["0"])[0] == "1"
                 jpg, ms = hw.capture_screen_bytes(fmt="JPEG", consistent=consistent)
