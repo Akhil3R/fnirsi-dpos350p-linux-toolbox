@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FNIRSI DPOS350P — Live Virtual Oscilloscope Toolbox</title>
+<style>
+  :root {
+    --bg: #080d16;
+    --panel: #0f172a;
+    --panel2: #162033;
+    --border: #23324d;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --ch1: #facc15;
+    --ch2: #38bdf8;
+    --math: #e879f9;
+    --ref: #64748b;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --accent: #0ea5e9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 13px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+  }
+  .brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: #1e293b; border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .spacer { flex: 1; }
+  button, select, input {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); background: #1d2b44; }
+  button.primary { background: #0369a1; border-color: #0ea5e9; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #0284c7; }
+  button.active { background: #0f766e; border-color: #2dd4bf; color: #fff; font-weight: 600; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; color: #fff; }
+  input[type="number"], input[type="text"] { cursor: text; width: 92px; }
+
+  nav.tabs {
+    display: flex; gap: 4px; background: var(--panel);
+    padding: 0 14px; border-bottom: 1px solid var(--border);
+  }
+  nav.tabs button {
+    border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    background: transparent; padding: 8px 14px; color: var(--muted); font-weight: 600;
+  }
+  nav.tabs button.active { color: #38bdf8; border-bottom-color: #38bdf8; background: transparent; }
+
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 10px 14px; gap: 10px; }
+  .view { display: none; flex: 1; min-height: 0; gap: 10px; }
+  .view.active { display: flex; }
+
+  .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+  .grow { flex: 1; }
+  .sidebar { width: 300px; flex-shrink: 0; overflow-y: auto; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+  .canvas-wrap {
+    position: relative; flex: 1; min-height: 240px;
+    background: #050911; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+
+  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .toolbar label { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+
+  .meas-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 6px;
+  }
+  .meas-box {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;
+  }
+  .meas-box .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .meas-box .v { font-size: 14px; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+  .c-ch1 { color: var(--ch1); }
+  .c-ch2 { color: var(--ch2); }
+  .c-math { color: var(--math); }
+  .c-ok { color: var(--ok); }
+
+  .marker-list { display: flex; flex-direction: column; gap: 4px; max-height: 170px; overflow-y: auto; }
+  .marker-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--panel2); padding: 4px 8px; border-radius: 5px; font-family: ui-monospace, monospace; font-size: 11px;
+  }
+  .marker-item button { padding: 2px 6px; font-size: 10px; }
+
+  .mirror-box {
+    position: relative; flex: 1; background: #000; border: 1px solid var(--border); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 260px;
+  }
+  .mirror-box img {
+    max-width: 100%; max-height: 100%; object-fit: contain; cursor: crosshair; user-select: none;
+  }
+  .hint { color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: ui-monospace, monospace; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); }
+  .error-banner {
+    display: none; background: #450a0a; border: 1px solid #ef4444; color: #fecaca;
+    padding: 6px 12px; border-radius: 6px; font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>FNIRSI DPOS350P Live Toolbox</span>
+    <span class="pill"><span id="connDot" class="dot"></span><span id="connText">Connecting…</span></span>
+    <span class="pill mono" id="hwMeta">—</span>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnLive" class="active">● Live ON</button>
+  <button id="btnSingle">Single Pull</button>
+  <button id="btnScopeRun">Scope RUN</button>
+  <button id="btnScopeStop">Scope STOP</button>
+  <button id="btnRef">Freeze Ref</button>
+  <button id="btnCsv">Export CSV</button>
+  <button id="btnPng">Save Screen PNG</button>
+  <button id="btnLog">Start Logger</button>
+</header>
+
+<nav class="tabs">
+  <button class="active" data-tab="scope">Oscilloscope &amp; Markers</button>
+  <button data-tab="fft">FFT Spectrum</button>
+  <button data-tab="mirror">Live Scope Mirror &amp; Remote Touch</button>
+  <button data-tab="split">Split Demo View</button>
+  <button data-tab="xy">X-Y &amp; Data Logger</button>
+</nav>
+
+<main>
+  <div id="errBanner" class="error-banner"></div>
+
+  <!-- TAB 1: OSCILLOSCOPE + MARKERS -->
+  <section id="tab-scope" class="view active">
+    <div class="col grow">
+      <div class="card" style="padding:7px 10px;">
+        <div class="toolbar">
+          <label><input type="checkbox" id="chkCh1" checked> <span class="c-ch1">CH1</span></label>
+          <label><input type="checkbox" id="chkCh2" checked> <span class="c-ch2">CH2</span></label>
+          <label><input type="checkbox" id="chkRef" checked> <span style="color:var(--ref)">Ref</span></label>
+          <label>Math:
+            <select id="selMath">
+              <option value="off">OFF</option>
+              <option value="add">CH1 + CH2</option>
+              <option value="sub">CH1 − CH2</option>
+              <option value="mul">CH1 × CH2</option>
+            </select>
+          </label>
+          <label>Click Tool:
+            <select id="selTool">
+              <option value="x">Place X1 / X2 Time Cursors</option>
+              <option value="y">Place Y1 / Y2 Voltage Cursors</option>
+              <option value="pin">Drop Custom Named Marker Pin</option>
+              <option value="pan">Pan / Zoom Only</option>
+            </select>
+          </label>
+          <input type="text" id="pinLabel" placeholder="Pin label" value="M">
+          <button id="btnClearCursors">Clear Cursors</button>
+          <button id="btnResetZoom">Reset Zoom</button>
+          <label>Refresh:
+            <select id="selRate">
+              <option value="150">Fast (~6 Hz)</option>
+              <option value="350" selected>Normal (~3 Hz)</option>
+              <option value="1000">1 Hz</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="scopeWrap">
+        <canvas id="scopeCanvas"></canvas>
+      </div>
+
+      <div class="card">
+        <h3><span>Live Hardware Measurements</span><span class="mono" id="acqSummary">—</span></h3>
+        <div class="meas-grid" id="measGrid"></div>
+      </div>
+    </div>
+
+    <div class="col sidebar">
+      <div class="card">
+        <h3><span>X / Y Cursors</span><span class="mono" id="cursorChLabel">CH1</span></h3>
+        <div class="mono" id="cursorReadout" style="font-size:12px; line-height:1.6;">
+          Click waveform to place X1 / X2 or Y1 / Y2 cursors.<br>
+          Scroll wheel: X zoom · Shift+Scroll: Y zoom · Right-drag: pan.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span>Custom Named Markers</span><button id="btnClearPins">Clear All</button></h3>
+        <div class="hint">Select <b>Drop Custom Named Marker Pin</b> above and click any point on the trace to annotate it for live demos.</div>
+        <div class="marker-list" id="pinList"></div>
+      </div>
+
+      <div class="card">
+        <h3><span>Built-in Signal Generator</span><span class="mono" id="genStatus">OFF</span></h3>
+        <div class="toolbar">
+          <label>Freq (Hz): <input type="number" id="genFreq" value="1000" min="10" max="30000000"></label>
+          <label>mVpp: <input type="number" id="genAmp" value="1000" min="10" max="5000"></label>
+        </div>
+        <div class="toolbar">
+          <button id="btnGenOn" class="primary">GEN ON</button>
+          <button id="btnGenOff">GEN OFF</button>
+        </div>
+        <div class="hint">Controls DPOS350P sine generator (10 Hz–30 MHz, 10–5000 mVpp). Connect GEN to CH1 for instant live loopback demos.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: FFT SPECTRUM -->
+  <section id="tab-fft" class="view">
+    <div class="col grow">
+      <div class="card" style="padding:7px 10px;">
+        <div class="toolbar">
+          <label>Channel:
+            <select id="fftCh"><option value="CH1">CH1</option><option value="CH2">CH2</option></select>
+          </label>
+          <label>Window:
+            <select id="fftWin">
+              <option value="hann" selected>Hann</option>
+              <option value="hamming">Hamming</option>
+              <option value="blackman">Blackman</option>
+              <option value="flattop">Flat-Top</option>
+              <option value="rect">Rectangular</option>
+            </select>
+          </label>
+          <label>Unit:
+            <select id="fftUnit">
+              <option value="dbv" selected>dBV (RMS)</option>
+              <option value="dbm">dBm (50 Ω)</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="fftPeakHold"> Peak Hold</label>
+          <button id="btnClearHold">Reset Peak Hold</button>
+          <button id="btnClearFftCur">Clear F1/F2</button>
+          <span class="mono" id="fftMeta" style="margin-left:auto;">—</span>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="fftCanvas"></canvas></div>
+    </div>
+    <div class="col sidebar">
+      <div class="card">
+        <h3>Spectrum Quality</h3>
+        <div class="mono" id="fftQuality" style="line-height:1.7;">—</div>
+      </div>
+      <div class="card">
+        <h3>F1 / F2 Frequency Markers</h3>
+        <div class="mono" id="fftCursors" style="line-height:1.6;">Click on the FFT spectrum to place F1 and F2 markers.</div>
+      </div>
+      <div class="card">
+        <h3>Auto Top-5 Spectral Peaks</h3>
+        <table>
+          <thead><tr><th>#</th><th>Freq</th><th>Level</th><th>Vrms</th></tr></thead>
+          <tbody id="peakTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LIVE MIRROR + REMOTE TOUCH -->
+  <section id="tab-mirror" class="view">
+    <div class="col grow">
+      <div class="card" style="padding:7px 10px;">
+        <div class="toolbar">
+          <button id="btnMirrorToggle" class="active">● Mirror Streaming ON</button>
+          <button id="btnMirrorSnap">Consistent Snapshot</button>
+          <span class="mono" id="mirrorFps">—</span>
+          <span class="hint" style="margin-left:auto;">Click directly on the scope image below to tap the physical DPOS350P touchscreen!</span>
+        </div>
+      </div>
+      <div class="mirror-box">
+        <img id="mirrorImg" alt="Live DPOS350P Screen (1022x600)">
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SPLIT DEMO VIEW -->
+  <section id="tab-split" class="view">
+    <div class="col grow">
+      <div class="card" style="padding:6px 10px;"><h3>Live Calibrated Waveform + Markers (PC)</h3></div>
+      <div class="canvas-wrap"><canvas id="splitScopeCanvas"></canvas></div>
+    </div>
+    <div class="col grow">
+      <div class="card" style="padding:6px 10px;"><h3>Live DPOS350P Screen Mirror (Click to Touch)</h3></div>
+      <div class="mirror-box"><img id="splitMirrorImg" alt="Live DPOS350P Mirror"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: X-Y & DATA LOGGER -->
+  <section id="tab-xy" class="view">
+    <div class="col grow">
+      <div class="card" style="padding:6px 10px;"><h3>X-Y Lissajous Mode (CH1 vs CH2)</h3></div>
+      <div class="canvas-wrap"><canvas id="xyCanvas"></canvas></div>
+    </div>
+    <div class="col grow">
+      <div class="card" style="padding:6px 10px;">
+        <h3><span>Live Measurement Logger</span><span class="mono" id="logBadge">Stopped (0 rows)</span></h3>
+        <div class="toolbar">
+          <button id="btnLogStart" class="primary">Start Logging</button>
+          <button id="btnLogStop">Stop</button>
+          <button id="btnLogClear">Clear</button>
+          <button id="btnLogDl">Download Log CSV</button>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="logCanvas"></canvas></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = {
+  activeTab: "scope",
+  live: true,
+  mirrorLive: true,
+  wf: null,
+  refWf: null,
+  zoomX: 1, panX: 0, zoomY: 1, panY: 0,
+  xCursors: [null, null], xNext: 0,
+  yCursors: [null, null], yNext: 0,
+  pins: [], pinCounter: 1,
+  fftCursors: [null, null], fftNext: 0,
+  peakHold: null,
+  logActive: false,
+  logRows: [],
+  busyWf: false,
+  busyMirror: false,
+  lastMirrorMs: 0,
+};
+
+function fmtEng(val, unit) {
+  if (val === null || val === undefined || !isFinite(val)) return "—";
+  const a = Math.abs(val);
+  if (a === 0) return `0 ${unit}`;
+  if (a >= 1e6) return `${(val / 1e6).toFixed(3)} M${unit}`;
+  if (a >= 1e3) return `${(val / 1e3).toFixed(3)} k${unit}`;
+  if (a >= 1) return `${val.toFixed(3)} ${unit}`;
+  if (a >= 1e-3) return `${(val * 1e3).toFixed(2)} m${unit}`;
+  if (a >= 1e-6) return `${(val * 1e6).toFixed(2)} µ${unit}`;
+  return `${(val * 1e9).toFixed(2)} n${unit}`;
+}
+
+function showErr(msg) {
+  const b = document.getElementById("errBanner");
+  if (!msg) { b.style.display = "none"; return; }
+  b.textContent = msg; b.style.display = "block";
+}
+
+// Tabs
+document.querySelectorAll("nav.tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("section.view").forEach(v => v.classList.remove("active"));
+    btn.classList.add("active");
+    state.activeTab = btn.dataset.tab;
+    document.getElementById("tab-" + state.activeTab).classList.add("active");
+    redrawAll();
+  });
+});
+
+// Status polling
+async function pollStatus() {
+  try {
+    const r = await fetch("/api/status");
+    const s = await r.json();
+    const dot = document.getElementById("connDot");
+    const txt = document.getElementById("connText");
+    const meta = document.getElementById("hwMeta");
+    if (s.connected) {
+      dot.className = "dot ok";
+      txt.textContent = `${s.info.model} (${s.port})`;
+      meta.textContent = `${s.stopped ? "STOP" : "RUN"} · ${fmtEng(s.time_per_div_s, "s")}/div · CH1 ${s.ch1_en ? fmtEng(s.ch1_v_per_div, "V") : "OFF"} · CH2 ${s.ch2_en ? fmtEng(s.ch2_v_per_div, "V") : "OFF"}`;
+      showErr(null);
+    } else {
+      dot.className = "dot";
+      txt.textContent = "Disconnected";
+      meta.textContent = "—";
+      showErr(s.error || "Oscilloscope not connected on /dev/ttyACM*");
+    }
+    if (s.logging) updateLogUi(s.logging.active, s.logging.count);
+  } catch (e) {
+    document.getElementById("connDot").className = "dot";
+    document.getElementById("connText").textContent = "Server error";
+  }
+}
+
+function updateLogUi(active, count) {
+  state.logActive = active;
+  document.getElementById("btnLog").textContent = active ? `■ Logging (${count})` : "Start Logger";
+  document.getElementById("btnLog").className = active ? "danger" : "";
+  document.getElementById("logBadge").textContent = `${active ? "Recording" : "Stopped"} (${count} rows)`;
+}
+
+// Live waveform capture
+async function pullWaveform() {
+  if (state.busyWf) return;
+  state.busyWf = true;
+  try {
+    const win = document.getElementById("fftWin").value;
+    const r = await fetch(`/api/waveform?window=${encodeURIComponent(win)}`);
+    const data = await r.json();
+    if (!data.ok) { showErr(data.error); return; }
+    showErr(null);
+    state.wf = data;
+    document.getElementById("connDot").className = "dot ok";
+    document.getElementById("acqSummary").textContent =
+      `${data.seg_len.toLocaleString()} pts @ ${fmtEng(data.fs_hz, "S/s")} · ${data.trig_mode} (${data.trig_src} ${data.trig_slope}) · ${data.latency_ms} ms`;
+    if (data.logging) updateLogUi(data.logging.active, data.logging.count);
+    updateMeasurements(data);
+    updatePeakHold(data);
+    redrawAll();
+    if (state.activeTab === "xy") pullLogRows();
+  } catch (e) {
+    showErr(`Live capture error: ${e.message}`);
+  } finally {
+    state.busyWf = false;
+  }
+}
+
+// Live screen mirror
+async function pullMirror(consistent = false) {
+  if (state.busyMirror) return;
+  state.busyMirror = true;
+  try {
+    const t0 = performance.now();
+    const r = await fetch(`/api/screen.jpg?consistent=${consistent ? 1 : 0}&ts=${Date.now()}`);
+    if (!r.ok) return;
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const ms = r.headers.get("X-Capture-Ms") || (performance.now() - t0).toFixed(0);
+    ["mirrorImg", "splitMirrorImg"].forEach(id => {
+      const img = document.getElementById(id);
+      const old = img.dataset.objUrl;
+      img.src = url;
+      img.dataset.objUrl = url;
+      if (old && old !== url) setTimeout(() => URL.revokeObjectURL(old), 1000);
+    });
+    document.getElementById("mirrorFps").textContent = `Live 1022×600 · ${ms} ms/frame`;
+  } finally {
+    state.busyMirror = false;
+  }
+}
+
+async function pullLogRows() {
+  try {
+    const r = await fetch("/api/log/data");
+    const d = await r.json();
+    state.logRows = d.rows || [];
+    updateLogUi(d.active, d.count);
+    drawLogChart();
+  } catch {}
+}
+
+// Measurements grid
+function updateMeasurements(wf) {
+  const grid = document.getElementById("measGrid");
+  const cards = [];
+  for (const ch of ["CH1", "CH2"]) {
+    const m = wf.measurements[ch];
+    if (!m) continue;
+    const cls = ch === "CH1" ? "c-ch1" : "c-ch2";
+    cards.push(
+      [ch + " Vpp", fmtEng(m.vpp, "V"), cls],
+      [ch + " Vrms", fmtEng(m.vrms, "V"), cls],
+      [ch + " AC RMS", fmtEng(m.vac_rms, "V"), cls],
+      [ch + " Vdc", fmtEng(m.vdc, "V"), cls],
+      [ch + " Max / Min", `${fmtEng(m.vmax, "V")} / ${fmtEng(m.vmin, "V")}`, cls],
+      [ch + " Freq", fmtEng(m.freq_hz, "Hz"), cls],
+      [ch + " Duty", m.duty_pct !== null ? `${m.duty_pct.toFixed(1)} %` : "—", cls],
+      [ch + " Rise / Fall", `${fmtEng(m.rise_s, "s")} / ${fmtEng(m.fall_s, "s")}`, cls]
+    );
+  }
+  if (wf.phase_deg !== null) {
+    cards.push(["CH2 − CH1 Phase", `${wf.phase_deg.toFixed(2)}°`, "c-math"]);
+  }
+  grid.innerHTML = cards.map(([k, v, cls]) => `<div class="meas-box"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`).join("");
+}
+
+function updatePeakHold(wf) {
+  const ch = document.getElementById("fftCh").value;
+  const f = wf.fft[ch];
+  if (!f || !f.dbv.length) return;
+  if (!document.getElementById("fftPeakHold").checked) { state.peakHold = null; return; }
+  if (!state.peakHold || state.peakHold.length !== f.dbv.length) {
+    state.peakHold = f.dbv.slice();
+  } else {
+    for (let i = 0; i < f.dbv.length; i++) {
+      if (f.dbv[i] > state.peakHold[i]) state.peakHold[i] = f.dbv[i];
+    }
+  }
+}
+
+// Coordinate helper for scope canvas
+function getScopeBounds(wf) {
+  const chs = Object.values(wf.channels);
+  if (!chs.length || !chs[0].t.length) return { t0: -1e-4, t1: 1e-4, v0: -1, v1: 1 };
+  const tArr = chs[0].t;
+  let tMin = tArr[0], tMax = tArr[tArr.length - 1];
+  const tSpan = (tMax - tMin) / state.zoomX;
+  const tMid = 0.5 * (tMin + tMax) + state.panX * (tMax - tMin);
+  const t0 = tMid - 0.5 * tSpan, t1 = tMid + 0.5 * tSpan;
+
+  let maxVDiv = 0;
+  for (const ch of chs) maxVDiv = Math.max(maxVDiv, ch.v_per_div || 0.2);
+  const halfV = (4 * maxVDiv) / state.zoomY;
+  const vMid = state.panY * (4 * maxVDiv);
+  return { t0, t1, v0: vMid - halfV, v1: vMid + halfV };
+}
+
+function interpChannel(ch, targetT) {
+  const t = ch.t, v = ch.v;
+  if (!t.length) return null;
+  let lo = 0, hi = t.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid] < targetT) lo = mid + 1; else hi = mid;
+  }
+  return v[lo];
+}
+
+function drawScopeTo(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const pad = { l: 64, r: 16, t: 16, b: 30 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  ctx.fillStyle = "#050911";
+  ctx.fillRect(0, 0, W, H);
+
+  if (!state.wf) {
+    ctx.fillStyle = "#64748b"; ctx.font = "14px sans-serif";
+    ctx.fillText("Waiting for live data from FNIRSI DPOS350P (/dev/ttyACM0)…", pad.l + 20, pad.t + 40);
+    return;
+  }
+
+  const b = getScopeBounds(state.wf);
+  const xOf = t => pad.l + ((t - b.t0) / (b.t1 - b.t0)) * pw;
+  const yOf = v => pad.t + (1 - (v - b.v0) / (b.v1 - b.v0)) * ph;
+
+  // 10x8 oscilloscope graticule
+  ctx.strokeStyle = "#162235"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 10; i++) {
+    const x = pad.l + (pw * i) / 10;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+  }
+  for (let j = 0; j <= 8; j++) {
+    const y = pad.t + (ph * j) / 8;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+  }
+  // Zero axes
+  ctx.strokeStyle = "#334155";
+  const y0 = yOf(0), x0 = xOf(0);
+  if (y0 >= pad.t && y0 <= pad.t + ph) { ctx.beginPath(); ctx.moveTo(pad.l, y0); ctx.lineTo(pad.l + pw, y0); ctx.stroke(); }
+  if (x0 >= pad.l && x0 <= pad.l + pw) { ctx.beginPath(); ctx.moveTo(x0, pad.t); ctx.lineTo(x0, pad.t + ph); ctx.stroke(); }
+
+  // Axis labels
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace";
+  for (let j = 0; j <= 8; j += 2) {
+    const v = b.v1 - (j / 8) * (b.v1 - b.v0);
+    ctx.fillText(fmtEng(v, "V"), 4, pad.t + (ph * j) / 8 + 4);
+  }
+  for (let i = 0; i <= 10; i += 2) {
+    const t = b.t0 + (i / 10) * (b.t1 - b.t0);
+    ctx.fillText(fmtEng(t, "s"), pad.l + (pw * i) / 10 - 18, H - 10);
+  }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+
+  const plotTrace = (tArr, vArr, color, lw = 1.4, dash = []) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash);
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < tArr.length; i++) {
+      const x = xOf(tArr[i]), y = yOf(vArr[i]);
+      if (x < pad.l - 40 || x > pad.l + pw + 40) continue;
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+
+  // Reference overlay
+  if (state.refWf && document.getElementById("chkRef").checked) {
+    for (const [nm, ch] of Object.entries(state.refWf.channels)) {
+      plotTrace(ch.t, ch.v, "#64748b", 1.1, [4, 4]);
+    }
+  }
+  // CH1 & CH2
+  if (state.wf.channels.CH1 && document.getElementById("chkCh1").checked) {
+    plotTrace(state.wf.channels.CH1.t, state.wf.channels.CH1.v, "#facc15", 1.5);
+  }
+  if (state.wf.channels.CH2 && document.getElementById("chkCh2").checked) {
+    plotTrace(state.wf.channels.CH2.t, state.wf.channels.CH2.v, "#38bdf8", 1.5);
+  }
+  // Math channel
+  const mathMode = document.getElementById("selMath").value;
+  if (mathMode !== "off" && state.wf.channels.CH1 && state.wf.channels.CH2) {
+    const c1 = state.wf.channels.CH1, c2 = state.wf.channels.CH2;
+    const n = Math.min(c1.v.length, c2.v.length);
+    const mv = new Array(n);
+    for (let i = 0; i < n; i++) {
+      mv[i] = mathMode === "add" ? c1.v[i] + c2.v[i] : mathMode === "sub" ? c1.v[i] - c2.v[i] : c1.v[i] * c2.v[i];
+    }
+    plotTrace(c1.t.slice(0, n), mv, "#e879f9", 1.4);
+  }
+
+  // X1/X2 cursors
+  state.xCursors.forEach((tx, idx) => {
+    if (tx === null) return;
+    const x = xOf(tx);
+    ctx.strokeStyle = idx === 0 ? "#fb7185" : "#34d399";
+    ctx.lineWidth = 1.3; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ctx.strokeStyle; ctx.font = "bold 11px monospace";
+    ctx.fillText(`X${idx + 1}`, x + 4, pad.t + 14 + idx * 14);
+  });
+
+  // Y1/Y2 cursors
+  state.yCursors.forEach((vy, idx) => {
+    if (vy === null) return;
+    const y = yOf(vy);
+    ctx.strokeStyle = idx === 0 ? "#fb923c" : "#a78bfa";
+    ctx.lineWidth = 1.3; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ctx.strokeStyle; ctx.font = "bold 11px monospace";
+    ctx.fillText(`Y${idx + 1}: ${fmtEng(vy, "V")}`, pad.l + 8, y - 4);
+  });
+
+  // Custom named pin markers
+  state.pins.forEach(pin => {
+    const ch = state.wf.channels[pin.ch] || Object.values(state.wf.channels)[0];
+    const vNow = ch ? interpChannel(ch, pin.t) : pin.v;
+    const x = xOf(pin.t), y = yOf(vNow !== null ? vNow : pin.v);
+    ctx.fillStyle = "#f43f5e";
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+    const tag = `${pin.label}: ${fmtEng(pin.t, "s")}, ${fmtEng(vNow, "V")}`;
+    ctx.font = "bold 11px monospace";
+    const tw = ctx.measureText(tag).width + 10;
+    ctx.fillStyle = "rgba(15,23,42,0.9)";
+    ctx.fillRect(x + 8, y - 20, tw, 18);
+    ctx.strokeStyle = "#f43f5e"; ctx.strokeRect(x + 8, y - 20, tw, 18);
+    ctx.fillStyle = "#f8fafc"; ctx.fillText(tag, x + 13, y - 7);
+  });
+
+  ctx.restore();
+  updateCursorReadout();
+}
+
+function updateCursorReadout() {
+  const el = document.getElementById("cursorReadout");
+  if (!state.wf) return;
+  const lines = [];
+  const [x1, x2] = state.xCursors;
+  const [y1, y2] = state.yCursors;
+  const chs = state.wf.channels;
+  if (x1 !== null) {
+    const vals = Object.entries(chs).map(([k, c]) => `${k}=${fmtEng(interpChannel(c, x1), "V")}`).join(" ");
+    lines.push(`<span style="color:#fb7185">X1</span>: ${fmtEng(x1, "s")} (${vals})`);
+  }
+  if (x2 !== null) {
+    const vals = Object.entries(chs).map(([k, c]) => `${k}=${fmtEng(interpChannel(c, x2), "V")}`).join(" ");
+    lines.push(`<span style="color:#34d399">X2</span>: ${fmtEng(x2, "s")} (${vals})`);
+  }
+  if (x1 !== null && x2 !== null) {
+    const dt = Math.abs(x2 - x1);
+    const inv = dt > 0 ? fmtEng(1 / dt, "Hz") : "∞";
+    const dvs = Object.entries(chs).map(([k, c]) => `Δ${k}=${fmtEng(interpChannel(c, x2) - interpChannel(c, x1), "V")}`).join(" ");
+    lines.push(`<b>Δt = ${fmtEng(dt, "s")} (1/Δt = ${inv})</b><br>${dvs}`);
+  }
+  if (y1 !== null) lines.push(`<span style="color:#fb923c">Y1</span>: ${fmtEng(y1, "V")}`);
+  if (y2 !== null) lines.push(`<span style="color:#a78bfa">Y2</span>: ${fmtEng(y2, "V")}`);
+  if (y1 !== null && y2 !== null) lines.push(`<b>ΔV = ${fmtEng(y2 - y1, "V")}</b>`);
+  el.innerHTML = lines.length ? lines.join("<br>") : "Click waveform to place X1 / X2 or Y1 / Y2 cursors.<br>Scroll: X zoom · Shift+Scroll: Y zoom · Right-drag: pan.";
+}
+
+function renderPinList() {
+  const list = document.getElementById("pinList");
+  list.innerHTML = state.pins.map((p, i) => `
+    <div class="marker-item">
+      <span><b>${p.label}</b> (${p.ch}) @ ${fmtEng(p.t, "s")}</span>
+      <button onclick="removePin(${i})">×</button>
+    </div>
+  `).join("") || `<div class="hint">No custom markers dropped yet.</div>`;
+}
+window.removePin = idx => { state.pins.splice(idx, 1); renderPinList(); redrawAll(); };
+
+// FFT drawing
+function drawFft() {
+  const canvas = document.getElementById("fftCanvas");
+  if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const pad = { l: 58, r: 16, t: 18, b: 30 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  ctx.fillStyle = "#050911"; ctx.fillRect(0, 0, W, H);
+  if (!state.wf) return;
+  const ch = document.getElementById("fftCh").value;
+  const f = state.wf.fft[ch] || Object.values(state.wf.fft)[0];
+  if (!f || !f.freqs_hz.length) return;
+
+  const isDbm = document.getElementById("fftUnit").value === "dbm";
+  const offsetDb = isDbm ? 13.0103 : 0; // dBm(50Ω) = dBV + 13.01 dB
+  const unit = isDbm ? "dBm" : "dBV";
+  const fMin = 0, fMax = f.freqs_hz[f.freqs_hz.length - 1];
+  const yMin = -120 + offsetDb, yMax = 20 + offsetDb;
+  const xOf = hz => pad.l + ((hz - fMin) / (fMax - fMin)) * pw;
+  const yOf = db => pad.t + (1 - (db - yMin) / (yMax - yMin)) * ph;
+
+  ctx.strokeStyle = "#162235"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 10; i++) { const x = pad.l + pw * i / 10; ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke(); }
+  for (let j = 0; j <= 7; j++) { const y = pad.t + ph * j / 7; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke(); }
+
+  ctx.fillStyle = "#94a3b8"; ctx.font = "11px monospace";
+  for (let j = 0; j <= 7; j++) {
+    const db = yMax - (j / 7) * (yMax - yMin);
+    ctx.fillText(`${db.toFixed(0)}`, 6, pad.t + ph * j / 7 + 4);
+  }
+  for (let i = 0; i <= 10; i += 2) {
+    const hz = fMin + (i / 10) * (fMax - fMin);
+    ctx.fillText(fmtEng(hz, "Hz"), pad.l + pw * i / 10 - 20, H - 10);
+  }
+
+  // Peak hold trace
+  if (state.peakHold && state.peakHold.length === f.freqs_hz.length) {
+    ctx.strokeStyle = "rgba(244,63,94,0.65)"; ctx.lineWidth = 1.1; ctx.beginPath();
+    for (let i = 0; i < f.freqs_hz.length; i++) {
+      const x = xOf(f.freqs_hz[i]), y = yOf(state.peakHold[i] + offsetDb);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Live FFT trace
+  ctx.strokeStyle = ch === "CH1" ? "#facc15" : "#38bdf8"; ctx.lineWidth = 1.4; ctx.beginPath();
+  for (let i = 0; i < f.freqs_hz.length; i++) {
+    const x = xOf(f.freqs_hz[i]), y = yOf(f.dbv[i] + offsetDb);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // F1/F2 cursors
+  const fLines = [];
+  state.fftCursors.forEach((hz, idx) => {
+    if (hz === null) return;
+    const x = xOf(hz);
+    ctx.strokeStyle = idx === 0 ? "#fb7185" : "#34d399";
+    ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke(); ctx.setLineDash([]);
+    const k = Math.min(f.freqs_hz.length - 1, Math.max(0, Math.round((hz / fMax) * (f.freqs_hz.length - 1))));
+    const lvl = f.dbv[k] + offsetDb;
+    fLines.push(`<span style="color:${ctx.strokeStyle}">F${idx + 1}</span>: ${fmtEng(f.freqs_hz[k], "Hz")} · ${lvl.toFixed(2)} ${unit}`);
+  });
+  if (state.fftCursors[0] !== null && state.fftCursors[1] !== null) {
+    const k1 = Math.min(f.freqs_hz.length - 1, Math.max(0, Math.round((state.fftCursors[0] / fMax) * (f.freqs_hz.length - 1))));
+    const k2 = Math.min(f.freqs_hz.length - 1, Math.max(0, Math.round((state.fftCursors[1] / fMax) * (f.freqs_hz.length - 1))));
+    fLines.push(`<b>Δf = ${fmtEng(Math.abs(f.freqs_hz[k2] - f.freqs_hz[k1]), "Hz")} · ΔL = ${(f.dbv[k2] - f.dbv[k1]).toFixed(2)} dB</b>`);
+  }
+  document.getElementById("fftCursors").innerHTML = fLines.length ? fLines.join("<br>") : "Click on the FFT spectrum to place F1 and F2 markers.";
+
+  document.getElementById("fftMeta").textContent = `N=${f.n_fft} · Δf=${fmtEng(f.df_hz, "Hz")} · ${f.window.toUpperCase()}`;
+  document.getElementById("fftQuality").innerHTML =
+    `THD: <b>${f.thd_db !== null ? f.thd_db.toFixed(2) + " dB" : "—"}</b><br>` +
+    `SNR: <b>${f.snr_db !== null ? f.snr_db.toFixed(2) + " dB" : "—"}</b><br>` +
+    `Span: 0 – ${fmtEng(fMax, "Hz")}`;
+  document.getElementById("peakTable").innerHTML = (f.peaks || []).map((pk, i) =>
+    `<tr><td>${i + 1}</td><td>${fmtEng(pk.freq_hz, "Hz")}</td><td>${(pk.dbv + offsetDb).toFixed(1)} ${unit}</td><td>${fmtEng(pk.vrms, "V")}</td></tr>`
+  ).join("");
+}
+
+// X-Y plot
+function drawXy() {
+  const canvas = document.getElementById("xyCanvas");
+  if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  ctx.fillStyle = "#050911"; ctx.fillRect(0, 0, W, H);
+  if (!state.wf || !state.wf.xy) {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif";
+    ctx.fillText("Enable both CH1 and CH2 on the oscilloscope for live X-Y Lissajous mode.", 24, 40);
+    return;
+  }
+  const { x, y } = state.wf.xy;
+  const maxX = Math.max(1e-3, ...x.map(Math.abs)) * 1.15;
+  const maxY = Math.max(1e-3, ...y.map(Math.abs)) * 1.15;
+  ctx.strokeStyle = "#1e293b";
+  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+  ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 1.4; ctx.beginPath();
+  for (let i = 0; i < x.length; i++) {
+    const px = W / 2 + (x[i] / maxX) * (W * 0.44);
+    const py = H / 2 - (y[i] / maxY) * (H * 0.44);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+}
+
+function drawLogChart() {
+  const canvas = document.getElementById("logCanvas");
+  if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  ctx.fillStyle = "#050911"; ctx.fillRect(0, 0, W, H);
+  const rows = state.logRows;
+  if (rows.length < 2) {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif";
+    ctx.fillText("Click 'Start Logging' to record timestamped CH1/CH2 Vpp, Vrms, Vdc & Frequency.", 20, 40);
+    return;
+  }
+  const vals = rows.map(r => r.CH1_vpp ?? 0);
+  const vmin = Math.min(...vals), vmax = Math.max(...vals, vmin + 1e-4);
+  ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < vals.length; i++) {
+    const x = 56 + (i / (vals.length - 1)) * (W - 72);
+    const y = H - 24 - ((vals[i] - vmin) / (vmax - vmin)) * (H - 44);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#facc15"; ctx.font = "11px monospace";
+  ctx.fillText(`CH1 Vpp trend (${rows.length} pts): ${fmtEng(vmin, "V")} .. ${fmtEng(vmax, "V")}`, 58, 16);
+}
+
+function redrawAll() {
+  if (state.activeTab === "scope") drawScopeTo("scopeCanvas");
+  if (state.activeTab === "split") drawScopeTo("splitScopeCanvas");
+  if (state.activeTab === "fft") drawFft();
+  if (state.activeTab === "xy") { drawXy(); drawLogChart(); }
+}
+
+// Mouse interactions on Scope Canvas
+function bindScopeInteractions(canvasId) {
+  const c = document.getElementById(canvasId);
+  let dragging = false, dragStart = null;
+  c.addEventListener("contextmenu", e => e.preventDefault());
+  c.addEventListener("mousedown", e => {
+    if (!state.wf) return;
+    const rect = c.getBoundingClientRect();
+    const pad = { l: 64, r: 16, t: 16, b: 30 };
+    const pw = rect.width - pad.l - pad.r, ph = rect.height - pad.t - pad.b;
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    if (e.button === 2 || document.getElementById("selTool").value === "pan") {
+      dragging = true; dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+      return;
+    }
+    if (mx < pad.l || mx > pad.l + pw || my < pad.t || my > pad.t + ph) return;
+    const b = getScopeBounds(state.wf);
+    const tVal = b.t0 + ((mx - pad.l) / pw) * (b.t1 - b.t0);
+    const vVal = b.v1 - ((my - pad.t) / ph) * (b.v1 - b.v0);
+    const tool = document.getElementById("selTool").value;
+    if (tool === "x") {
+      state.xCursors[state.xNext] = tVal;
+      state.xNext = 1 - state.xNext;
+    } else if (tool === "y") {
+      state.yCursors[state.yNext] = vVal;
+      state.yNext = 1 - state.yNext;
+    } else if (tool === "pin") {
+      const base = document.getElementById("pinLabel").value.trim() || "M";
+      const chName = state.wf.channels.CH1 ? "CH1" : Object.keys(state.wf.channels)[0];
+      state.pins.push({ label: `${base}${state.pinCounter++}`, ch: chName, t: tVal, v: vVal });
+      renderPinList();
+    }
+    redrawAll();
+  });
+  window.addEventListener("mousemove", e => {
+    if (!dragging || !dragStart) return;
+    const rect = c.getBoundingClientRect();
+    state.panX = dragStart.panX - ((e.clientX - dragStart.x) / rect.width) / state.zoomX;
+    state.panY = dragStart.panY + ((e.clientY - dragStart.y) / rect.height) / state.zoomY;
+    redrawAll();
+  });
+  window.addEventListener("mouseup", () => { dragging = false; });
+  c.addEventListener("wheel", e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.25 : 0.8;
+    if (e.shiftKey) state.zoomY = Math.max(0.25, Math.min(32, state.zoomY * factor));
+    else state.zoomX = Math.max(1, Math.min(64, state.zoomX * factor));
+    redrawAll();
+  }, { passive: false });
+}
+bindScopeInteractions("scopeCanvas");
+bindScopeInteractions("splitScopeCanvas");
+
+// FFT click for F1/F2 markers
+document.getElementById("fftCanvas").addEventListener("mousedown", e => {
+  if (!state.wf) return;
+  const ch = document.getElementById("fftCh").value;
+  const f = state.wf.fft[ch] || Object.values(state.wf.fft)[0];
+  if (!f || !f.freqs_hz.length) return;
+  const rect = e.target.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const pw = rect.width - 58 - 16;
+  const frac = Math.max(0, Math.min(1, (mx - 58) / pw));
+  state.fftCursors[state.fftNext] = frac * f.freqs_hz[f.freqs_hz.length - 1];
+  state.fftNext = 1 - state.fftNext;
+  drawFft();
+});
+
+// Remote touchscreen click on Mirrored Scope images
+function bindMirrorTouch(imgId) {
+  const img = document.getElementById(imgId);
+  img.addEventListener("click", async e => {
+    const rect = img.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 1021);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 599);
+    try {
+      await fetch("/api/touch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "tap", x, y }) });
+      setTimeout(() => pullMirror(false), 120);
+    } catch (err) { showErr(`Remote touch error: ${err.message}`); }
+  });
+}
+bindMirrorTouch("mirrorImg");
+bindMirrorTouch("splitMirrorImg");
+
+// Buttons
+document.getElementById("btnLive").addEventListener("click", () => {
+  state.live = !state.live;
+  const b = document.getElementById("btnLive");
+  b.textContent = state.live ? "● Live ON" : "○ Live PAUSED";
+  b.className = state.live ? "active" : "";
+});
+document.getElementById("btnSingle").addEventListener("click", () => pullWaveform());
+document.getElementById("btnScopeRun").addEventListener("click", async () => {
+  await fetch("/api/runstop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stop: false }) });
+  pollStatus();
+});
+document.getElementById("btnScopeStop").addEventListener("click", async () => {
+  await fetch("/api/runstop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stop: true }) });
+  pollStatus();
+});
+document.getElementById("btnRef").addEventListener("click", () => {
+  state.refWf = state.wf ? JSON.parse(JSON.stringify(state.wf)) : null;
+  redrawAll();
+});
+document.getElementById("btnCsv").addEventListener("click", () => { window.location.href = "/api/export.csv"; });
+document.getElementById("btnPng").addEventListener("click", () => { window.location.href = "/api/screen.png"; });
+document.getElementById("btnClearCursors").addEventListener("click", () => { state.xCursors = [null, null]; state.yCursors = [null, null]; redrawAll(); });
+document.getElementById("btnClearPins").addEventListener("click", () => { state.pins = []; renderPinList(); redrawAll(); });
+document.getElementById("btnResetZoom").addEventListener("click", () => { state.zoomX = 1; state.panX = 0; state.zoomY = 1; state.panY = 0; redrawAll(); });
+document.getElementById("btnClearHold").addEventListener("click", () => { state.peakHold = null; drawFft(); });
+document.getElementById("btnClearFftCur").addEventListener("click", () => { state.fftCursors = [null, null]; drawFft(); });
+document.getElementById("btnMirrorToggle").addEventListener("click", () => {
+  state.mirrorLive = !state.mirrorLive;
+  const b = document.getElementById("btnMirrorToggle");
+  b.textContent = state.mirrorLive ? "● Mirror Streaming ON" : "○ Mirror Paused";
+  b.className = state.mirrorLive ? "active" : "";
+});
+document.getElementById("btnMirrorSnap").addEventListener("click", () => pullMirror(true));
+
+async function setGen(on) {
+  const freq_hz = Number(document.getElementById("genFreq").value);
+  const amp_mvpp = Number(document.getElementById("genAmp").value);
+  const r = await fetch("/api/generator", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ freq_hz, amp_mvpp, enabled: on })
+  });
+  const d = await r.json();
+  if (!d.ok) { showErr(d.error); return; }
+  document.getElementById("genStatus").textContent = d.generator.enabled ? `ON · ${fmtEng(d.generator.freq_hz, "Hz")} · ${d.generator.amp_mvpp} mVpp` : "OFF";
+}
+document.getElementById("btnGenOn").addEventListener("click", () => setGen(true));
+document.getElementById("btnGenOff").addEventListener("click", () => setGen(false));
+
+async function logCmd(cmd) {
+  const r = await fetch("/api/log/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd }) });
+  const d = await r.json();
+  if (d.ok) updateLogUi(d.active, d.count);
+  if (state.activeTab === "xy") pullLogRows();
+}
+document.getElementById("btnLog").addEventListener("click", () => logCmd("toggle"));
+document.getElementById("btnLogStart").addEventListener("click", () => logCmd("start"));
+document.getElementById("btnLogStop").addEventListener("click", () => logCmd("stop"));
+document.getElementById("btnLogClear").addEventListener("click", () => logCmd("clear"));
+document.getElementById("btnLogDl").addEventListener("click", () => { window.location.href = "/api/log/download"; });
+
+["chkCh1", "chkCh2", "chkRef", "selMath", "fftCh", "fftUnit", "fftPeakHold"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => redrawAll());
+});
+window.addEventListener("resize", () => redrawAll());
+
+// Main live scheduler (strictly serializes USB CDC requests cleanly)
+async function loop() {
+  if (state.live) {
+    if (state.activeTab === "mirror") {
+      if (state.mirrorLive) await pullMirror(false);
+    } else if (state.activeTab === "split") {
+      await pullWaveform();
+      if (state.mirrorLive) await pullMirror(false);
+    } else {
+      await pullWaveform();
+    }
+  }
+  const ms = Number(document.getElementById("selRate").value || 350);
+  setTimeout(loop, state.activeTab === "mirror" ? 80 : ms);
+}
+
+renderPinList();
+pollStatus();
+setInterval(pollStatus, 4000);
+loop();
+</script>
+</body>
+</html>

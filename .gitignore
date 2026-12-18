@@ -1,0 +1,36 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Firmware binaries & third-party archives (never commit copyrighted images)
+*.iso
+*.ISO
+*.bin
+*.BIN
+*.exe
+*.EXE
+*.7z
+*.zip
+*.rar
+*.img
+
+# Local captures, exports & screenshots
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.csv
+*.cap
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
